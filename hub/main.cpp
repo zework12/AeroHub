@@ -79,7 +79,7 @@ struct Link {
     Level level = Level::Idle;
 };
 
-enum class Act { None, SelectGame, Primary, Secondary, Refresh, AutoSwitch, TabModule, TabHub, CollectLogs, SwitchOpenGl, Update, LangEn, LangRu, SrPart, LogToggle, WinMin, WinMax, WinClose, LicenseActivate, LicenseSite, LicenseAccount, LicenseSignOut };
+enum class Act { None, SelectGame, Primary, Secondary, Refresh, AutoSwitch, TabModule, TabHub, CollectLogs, SwitchOpenGl, Update, LangEn, LangRu, SrPart, LogToggle, WinMin, WinMax, WinClose, LicenseActivate, LicenseSite, LicenseAccount, LicenseSignOut, HideCapture };
 struct Hit {
     RectF r;
     Act act = Act::None;
@@ -118,6 +118,13 @@ std::vector<Status> g_status;
 std::vector<DWORD> g_autoTriedPid;
 int g_sel = 0;
 bool g_autoInject = false;
+bool g_hideCapture = false;  // the hub window is left out of screen capture (OBS, Discord, screenshots)
+
+// Windows 10 2004+: WDA_EXCLUDEFROMCAPTURE keeps the window on the monitor but out of every capture.
+void ApplyHideCapture() {
+    constexpr DWORD kExcludeFromCapture = 0x11;
+    SetWindowDisplayAffinity(g_hwnd, g_hideCapture ? kExcludeFromCapture : WDA_NONE);
+}
 int g_tab = 0;  // 0 module log, 1 hub log
 bool g_demo = false;
 bool g_demoVulkan = false;  // --demo-vulkan: the demo also shows the "Forts is on Vulkan" warning
@@ -1656,7 +1663,7 @@ void DrawSidebar(Gdiplus::Graphics& g, const Lay& L) {
     // Bottom panel: auto-inject, language, version and update.
     const float pw = L.sidebar.Width - S(24);
     {  // account: who owns the key, how long it lasts, account page and sign-out
-        const RectF acc(S(12), L.sidebar.Height - S(196) - S(12) - S(112), pw, S(112));
+        const RectF acc(S(12), L.sidebar.Height - S(248) - S(12) - S(112), pw, S(112));
         Fill(g, acc, S(16), th::card, 0.9f * intro);
         Stroke(g, acc, S(16), th::line, intro);
         const RectF av(acc.X + S(14), acc.Y + S(14), S(36), S(36));
@@ -1672,7 +1679,7 @@ void DrawSidebar(Gdiplus::Graphics& g, const Lay& L) {
         Button(g, RectF(acc.X + S(14), acc.Y + S(64), bw, S(34)), Tr(L"Account", L"Кабинет"), BtnKind::Secondary, true, Act::LicenseAccount, 0, intro);
         Button(g, RectF(acc.X + S(14) + bw + S(8), acc.Y + S(64), bw, S(34)), Tr(L"Sign out", L"Выйти"), BtnKind::Ghost, !g_demo, Act::LicenseSignOut, 0, intro);
     }
-    const RectF panel(S(12), L.sidebar.Height - S(196), pw, S(182));
+    const RectF panel(S(12), L.sidebar.Height - S(248), pw, S(234));
     Fill(g, panel, S(16), th::card, 0.9f * intro);
     Stroke(g, panel, S(16), th::line, intro);
     const float px = panel.X + S(16);
@@ -1680,8 +1687,12 @@ void DrawSidebar(Gdiplus::Graphics& g, const Lay& L) {
     Text(g, Tr(L"Loads the module after start", L"Модуль сам после запуска"), *g_fSmall, RectF(px, panel.Y + S(36), S(170), S(18)), th::dim, intro);
     Toggle(g, RectF(panel.X + pw - S(16) - S(46), panel.Y + S(20), S(46), S(26)), g_autoInject, Act::AutoSwitch);
     AddHit(Act::AutoSwitch, 0, RectF(panel.X, panel.Y + S(6), pw, S(56)));
+    Text(g, Tr(L"Hide from recording", L"Скрыть от записи"), *g_fBodyBold, RectF(px, panel.Y + S(66), S(170), S(22)), th::text, intro);
+    Text(g, Tr(L"Invisible in OBS and Discord", L"Не видно в OBS и Discord"), *g_fSmall, RectF(px, panel.Y + S(88), S(170), S(18)), th::dim, intro);
+    Toggle(g, RectF(panel.X + pw - S(16) - S(46), panel.Y + S(72), S(46), S(26)), g_hideCapture, Act::HideCapture);
+    AddHit(Act::HideCapture, 0, RectF(panel.X, panel.Y + S(58), pw, S(56)));
 
-    Segmented(g, RectF(px, panel.Y + S(70), pw - S(32), S(34)), {L"English", L"Русский"}, g_lang, Act::LangEn, 0, Key(11));
+    Segmented(g, RectF(px, panel.Y + S(122), pw - S(32), S(34)), {L"English", L"Русский"}, g_lang, Act::LangEn, 0, Key(11));
 
     std::wstring label = Tr(L"Check updates", L"Обновления");
     BtnKind kind = BtnKind::Secondary;
@@ -1699,8 +1710,8 @@ void DrawSidebar(Gdiplus::Graphics& g, const Lay& L) {
         case UpState::Failed: label = Tr(L"Retry check", L"Повторить"); break;
         case UpState::Idle: break;
     }
-    Text(g, std::wstring(L"v") + aero::kAppVersion, *g_fMonoSmall, RectF(px, panel.Y + S(124), S(70), S(34)), th::faint, intro);
-    Button(g, RectF(panel.X + pw - S(16) - S(138), panel.Y + S(124), S(138), S(34)), label, kind, enabled, Act::Update, 0, intro);
+    Text(g, std::wstring(L"v") + aero::kAppVersion, *g_fMonoSmall, RectF(px, panel.Y + S(176), S(70), S(34)), th::faint, intro);
+    Button(g, RectF(panel.X + pw - S(16) - S(138), panel.Y + S(176), S(138), S(34)), label, kind, enabled, Act::Update, 0, intro);
 }
 
 void DrawHero(Gdiplus::Graphics& g, const RectF& h, float a) {
@@ -2085,6 +2096,11 @@ void Perform(Act act, int idx) {
         case Act::Secondary: DoSecondary(); break;
         case Act::Refresh: Refresh(); break;
         case Act::AutoSwitch: g_autoInject = !g_autoInject; SaveSettings(); break;
+        case Act::HideCapture:
+            g_hideCapture = !g_hideCapture;
+            WritePrivateProfileStringW(L"Hub", L"HideCapture", g_hideCapture ? L"1" : L"0", g_settingsFile.c_str());
+            ApplyHideCapture();
+            break;
         case Act::TabModule: g_tab = idx == 1 ? 1 : 0; PositionLogs(); break;
         case Act::TabHub: g_tab = 1; PositionLogs(); break;
         case Act::CollectLogs: DoCollectLogs(); break;
@@ -2149,6 +2165,8 @@ LRESULT CALLBACK WndProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp) {
             MakeFonts();
 
             g_autoInject = GetPrivateProfileIntW(L"Hub", L"AutoInject", 0, g_settingsFile.c_str()) != 0;
+            g_hideCapture = GetPrivateProfileIntW(L"Hub", L"HideCapture", 0, g_settingsFile.c_str()) != 0;
+            ApplyHideCapture();
             g_logOpen = GetPrivateProfileIntW(L"Hub", L"LogOpen", 1, g_settingsFile.c_str()) != 0;
             g_logOpenT = g_logOpen ? 1.0f : 0.0f;
             g_springs[Key(14)] = g_logOpenT;

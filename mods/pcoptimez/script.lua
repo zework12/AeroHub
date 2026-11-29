@@ -53,14 +53,21 @@ function AeroCommand(team, feature, on)
 end
 
 -- Battery salvo: every listed gun fires at (x, y). Runs on every client in the same frame, so the match stays in step.
--- Guns that are not ready are skipped by the game itself.
+-- The result of every gun goes to the game's log (users/<id>/log.txt) as "AeroSalvo ...", to see why a gun did not fire.
+function AeroSalvoFire(id, x, y)
+	if not IsWeaponReadyToFire(id) then
+		local fail = GetWeaponFireFailureCode()
+		Log("AeroSalvo gun " .. id .. " not ready: " .. tostring(FIREFAIL and FIREFAIL[fail] or fail))
+		return
+	end
+	local code = FireWeapon(id, Vec3(x, y, 0), 0, FIREFLAG_NORMAL)
+	Log("AeroSalvo gun " .. id .. " fire result " .. tostring(code) .. (code == FIRE_SUCCESS and " (success)" or ""))
+end
+
 function AeroSalvo(team, x, y, ...)
 	if type(team) ~= "number" or type(x) ~= "number" or type(y) ~= "number" then return end
-	local target = Vec3(x, y, 0)
 	for _, id in ipairs({ ... }) do
-		if type(id) == "number" and IsWeaponReadyToFire(id) then
-			FireWeapon(id, target, 0, FIREFLAG_NORMAL)
-		end
+		if type(id) == "number" then AeroSalvoFire(id, x, y) end
 	end
 end
 

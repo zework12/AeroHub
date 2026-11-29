@@ -379,6 +379,30 @@ SHORT WINAPI HkGetKeyState(int vk) {
     return g_origGetKeyState(vk);
 }
 
+// The hub's own settings (one folder up from modules\): the "Hide from recording" switch lives there.
+std::wstring HubIniPath() {
+    wchar_t path[MAX_PATH]{};
+    GetModuleFileNameW(g_self, path, MAX_PATH);
+    wchar_t* slash = wcsrchr(path, L'\\');
+    if (!slash) return {};
+    *slash = 0;
+    slash = wcsrchr(path, L'\\');
+    if (!slash) return {};
+    wcscpy_s(slash + 1, path + MAX_PATH - (slash + 1), L"AeroHub.ini");
+    return path;
+}
+
+// About once a second: follow the hub's "Hide from recording" switch.
+void PollCaptureSafe() {
+    static DWORD last = 0;
+    const DWORD now = GetTickCount();
+    if (last && now - last < 1000) return;
+    last = now;
+    static const std::wstring hubIni = HubIniPath();
+    if (hubIni.empty()) return;
+    g_overlay.SetCaptureSafe(GetPrivateProfileIntW(L"Hub", L"HideCapture", 0, hubIni.c_str()) != 0);
+}
+
 std::wstring IniPath() {
     wchar_t path[MAX_PATH]{};
     GetModuleFileNameW(g_self, path, MAX_PATH);
@@ -3288,6 +3312,7 @@ void Tick(HDC dc) {
     if (g_state.faults >= kMaxFaults) return;
     InterlockedExchange(&g_blockMouse, 0);  // RunMenu re-arms it every frame the cursor is over the menu
     g_ipc.Beat();
+    PollCaptureSafe();
     bool online = false;
     if (g_api.Multiplayer(online)) UpdateOnline(online);
     ApplyRequests();
@@ -3408,6 +3433,7 @@ void SafeTick(HDC dc) {
 
 BOOL WINAPI HkSwapBuffers(HDC dc) {
     SafeTick(dc);
+    g_overlay.FrameDone();
     return g_origSwap(dc);
 }
 
