@@ -324,8 +324,9 @@ void Overlay::End() {
         POINT src{0, 0};
         SIZE size{g_cw, g_ch};
         BLENDFUNCTION blend{AC_SRC_OVER, 0, 255, AC_SRC_ALPHA};
-        // Keep the layer right above the game window: owned windows stay above their owner, never above other apps.
-        SetWindowPos(g_layer, g_layerOwner, g_origin.x, g_origin.y, g_cw, g_ch, SWP_NOACTIVATE | SWP_NOOWNERZORDER);
+        // Keep the layer above the game window. Passing the game as hWndInsertAfter put the layer BELOW it (measured with
+        // EnumWindows on a running game: Forts first, the layer second), so the menu was invisible while still eating the cursor.
+        SetWindowPos(g_layer, HWND_TOP, g_origin.x, g_origin.y, g_cw, g_ch, SWP_NOACTIVATE);
         UpdateLayeredWindow(g_layer, nullptr, &g_origin, &size, g_memDc, &src, 0, &blend, ULW_ALPHA);
         if (!g_layerShown) {
             ShowWindow(g_layer, SW_SHOWNOACTIVATE);

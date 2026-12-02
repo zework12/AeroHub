@@ -1105,7 +1105,28 @@ float TypeGravity(int weaponId, int team, const std::string& type) {
     std::string projectile;
     float g = 0;
     const bool chain = g_api.WeaponProjectile(weaponId, team, projectile, g);
-    if (chain && std::fabs(g) < 0.001f) {  // beams and lasers: no gravity at all, a straight line
+    // Since buildid 27079639 the chain returns 0 for every projectile (cannon and machinegun included), so a zero only means
+    // "straight beam" for the beam weapons themselves, recognised by name; any other zero falls back to Physics.Gravity.
+    const auto isBeamName = [](std::string s) {
+        for (char& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        return s.find("laser") != std::string::npos || s.find("beam") != std::string::npos || s.find("zapper") != std::string::npos;
+    };
+    if (isBeamName(type) && !(chain && std::fabs(g) >= 10.0f)) {  // zapper ('zappersource') has no readable chain at all
+        magnitude = 0.0f;
+        Logf("gravity: weapon type '%s' ('%s') is a beam weapon by name: straight line", type.c_str(), projectile.c_str());
+    } else if (chain && std::fabs(g) < 0.001f && !isBeamName(type) && !isBeamName(projectile)) {
+        // Seen once right after a match started: cannon and machinegun read 0 and 981 a few seconds later. Unnamed straight
+        // weapons (modded ones, the runway) read 0 for good. So a zero is retried for a few seconds before it is believed.
+        static std::map<std::string, ULONGLONG> firstZero;
+        const ULONGLONG now = GetTickCount64();
+        const auto [it0, fresh] = firstZero.emplace(type, now);
+        if (now - it0->second < 5000) {
+            if (fresh) Logf("gravity: weapon type '%s' ('%s') reads 0; retrying, %.1f meanwhile", type.c_str(), projectile.c_str(), magnitude);
+            return magnitude;  // not cached
+        }
+        magnitude = 0.0f;
+        Logf("gravity: weapon type '%s' fires '%s' without gravity (still 0 after 5 s: straight)", type.c_str(), projectile.c_str());
+    } else if (chain && std::fabs(g) < 0.001f) {  // beams and lasers: no gravity at all, a straight line
         magnitude = 0.0f;
         Logf("gravity: weapon type '%s' fires '%s' without gravity (straight beam)", type.c_str(), projectile.c_str());
     } else if (chain && std::fabs(g) >= 10.0f && std::fabs(g) <= 5000.0f) {
