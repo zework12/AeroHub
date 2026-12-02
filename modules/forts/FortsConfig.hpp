@@ -2,7 +2,7 @@
 // Every build-dependent value of the Forts module lives here.
 //
 // Provenance of everything below: static disassembly of
-//   D:\SteamLibrary\steamapps\common\Forts\Forts.exe   (Steam buildid 26581374, appmanifest_410900.acf; every value below was first measured on buildid 26181732 and re-derived for this build, see HANDOFF Update 29)
+//   D:\SteamLibrary\steamapps\common\Forts\Forts.exe   (Steam buildid 27079639, Forts 1.39.0.3 r23038; every value below was first measured on buildid 26181732, re-derived for 26581374 (HANDOFF Update 29) and re-checked for 27079639: all API handler RVAs and their RIP-masked prologues, the game global, script team context, aim globals and the SwapBuffers IAT slot are unchanged; only the -1.0f constant read by FireWeapon moved in .rdata)
 // Addresses are RVAs (image base 0x140000000 subtracted). They were NOT yet confirmed in a running
 // game; the module therefore validates identity and every function prologue before using anything.
 #include <array>
@@ -12,7 +12,7 @@
 namespace forts::cfg {
 
 // PE header of the supported Forts.exe.
-inline constexpr std::uint32_t kTimeDateStamp = 0x6AF3D1A6;
+inline constexpr std::uint32_t kTimeDateStamp = 0x6B0FA3D1;
 inline constexpr std::uint32_t kSizeOfImage = 0x9D2000;
 
 // .data pointer to the game singleton (every Lua API handler loads it first).
@@ -85,7 +85,7 @@ inline constexpr ApiFn kUpdateWeaponAim{"UpdateWeaponAim", 0xE5330, {0x40, 0x53,
 // calls FireWeaponWithPower (0xE5B00), so the native shape is int(int weaponId, const Vec3* target, float stdDev, int flags) and the
 // return value is the game's FIRE_* code (the numeric FIRE_* values were not measured; the module logs the raw number).
 // The target is a pointer by analogy with AimWeapon / UpdateWeaponAim (the thunk passes rdx through untouched): NOT confirmed in game.
-inline constexpr ApiFn kFireWeapon{"FireWeapon", 0xE5E50, {0x48, 0x83, 0xEC, 0x38, 0xF3, 0x0F, 0x10, 0x1D, 0xB0, 0x13, 0x73, 0x00, 0xF3, 0x0F, 0x11, 0x5C}};
+inline constexpr ApiFn kFireWeapon{"FireWeapon", 0xE5E50, {0x48, 0x83, 0xEC, 0x38, 0xF3, 0x0F, 0x10, 0x1D, 0xA0, 0x13, 0x73, 0x00, 0xF3, 0x0F, 0x11, 0x5C}};
 // FIREFLAG_* values: decoded from the SETGLOBAL instructions of data/scripts/forts.lua (compiled Lua 5.1, float numbers):
 // NORMAL 0, TEST 1, FORCEDOORSOPEN 2, IGNOREFASTDOORS 4, TERRAINBLOCKS 8, EXTRACLEARANCE 16, IGNORESPOTTER 32, STRUCTURETEST 64,
 // DIRECTAIM 128, IGNORERELOADING 256. Only the plain "fire for real" value is used.
